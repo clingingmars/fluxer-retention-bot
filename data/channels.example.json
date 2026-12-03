@@ -1,0 +1,15 @@
+{
+  "defaults": {
+    "retain": "30d",
+    "skipPinned": true,
+    "enabled": true
+  },
+  "channels": {
+    "REPLACE_WITH_CHANNEL_ID": {
+      "retain": "7d",
+      "label": "ephemeral-chat",
+      "skipPinned": true,
+      "enabled": true
+    }
+  }
+}

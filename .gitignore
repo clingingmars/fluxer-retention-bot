@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+data/channels.json
+data/*.log
+*.log
+credentials.json
+*token*
+*.bak
+*.bak-*
+*.hardened-*
+*.rollbacktest-*
+secrets/
+AGENTS.md

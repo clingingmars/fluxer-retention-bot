@@ -1,0 +1,18 @@
+{
+  "name": "fluxer-retention-bot",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Self-hosted Fluxer bot that enforces per-channel message retention",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test:time": "node test-time.mjs"
+  },
+  "dependencies": {
+    "@fluxerjs/core": "^3.4.0"
+  }
+}
