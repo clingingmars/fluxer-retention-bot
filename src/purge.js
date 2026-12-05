@@ -1,4 +1,5 @@
 import {listPolicies} from './config.js';
+import {messageHasProtectedAttachment} from './attachments.js';
 import {formatDuration} from './time.js';
 
 const PAGE_SIZE = 100;
@@ -108,6 +109,7 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
   let scanned = 0;
   let matched = 0;
   let deleted = 0;
+  let skippedProtected = 0;
   let pages = 0;
   let hitLiveWindow = false;
   const sampleIds = [];
@@ -129,6 +131,7 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
         scanned,
         matched,
         deleted,
+        skippedProtected,
         dryRun,
       };
     }
@@ -148,6 +151,10 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
         continue;
       }
       if (policy.skipPinned && msg.pinned) continue;
+      if (messageHasProtectedAttachment(msg)) {
+        skippedProtected += 1;
+        continue;
+      }
       expired.push(msg);
     }
 
@@ -193,6 +200,7 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
     matched,
     deleted: dryRun ? 0 : deleted,
     wouldDelete: dryRun ? matched : undefined,
+    skippedProtected,
     dryRun,
     pages,
     retain: policy.retain,
@@ -231,6 +239,7 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
     let scanned = 0;
     let matched = 0;
     let deleted = 0;
+    let skippedProtected = 0;
     let pages = 0;
     const errors = [];
     const sampleIds = [];
@@ -247,6 +256,7 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
       scanned += res.scanned;
       matched += res.matched;
       deleted += res.deleted;
+      skippedProtected += res.skippedProtected || 0;
       pages += res.pages || 0;
       if (res.sampleIds) {
         for (const id of res.sampleIds) {
@@ -266,6 +276,7 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
       matched,
       deleted: dryRun ? 0 : deleted,
       wouldDelete: dryRun ? matched : undefined,
+      skippedProtected,
       dryRun,
       pages,
       threads: threads.length,
@@ -310,6 +321,7 @@ export async function purgeAll(client, {dryRun = false, onlyChannelId = null} = 
       `scanned=${result.scanned}`,
       `matched=${result.matched}`,
       `deleted=${result.deleted}`,
+      `keptAttach=${result.skippedProtected || 0}`,
       result.error || 'ok',
     );
   }
@@ -321,6 +333,14 @@ export function summarizeResults(results) {
   const scanned = ok.reduce((n, r) => n + r.scanned, 0);
   const matched = ok.reduce((n, r) => n + r.matched, 0);
   const deleted = ok.reduce((n, r) => n + r.deleted, 0);
+  const skippedProtected = ok.reduce((n, r) => n + (r.skippedProtected || 0), 0);
   const failed = results.filter((r) => !r.ok);
-  return {scanned, matched, deleted, failed: failed.length, channels: results.length};
+  return {
+    scanned,
+    matched,
+    deleted,
+    skippedProtected,
+    failed: failed.length,
+    channels: results.length,
+  };
 }

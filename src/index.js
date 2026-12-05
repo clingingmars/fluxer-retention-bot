@@ -42,7 +42,8 @@ Deletes messages older than a per-channel retention window (supports text, annou
 \`${PREFIX}${CMD} list\` / \`${PREFIX}${CMD} status\`
 
 **Durations:** \`90m\`, \`12h\`, \`7d\`, \`2w\` (minimum practical value depends on scan interval).
-Pinned messages are kept by default. Manager roles: \`MANAGER_ROLE_NAMES\`.
+Pinned messages are kept by default. Messages with document/spreadsheet/presentation/archive attachments are kept whole.
+Manager roles: \`MANAGER_ROLE_NAMES\`.
 Global dry-run mode: **${GLOBAL_DRY_RUN ? 'ON' : 'OFF'}** (\`DRY_RUN\` env).`;
 
 const NO_PING = {parse: [], users: [], roles: [], repliedUser: false};
@@ -168,7 +169,9 @@ client.on(Events.MessageCreate, async (message) => {
       const scanLine = lastScanAt
         ? `Last scan: ${formatWhen(lastScanAt)} (${lastScanSummary?.dryRun ? 'dry-run' : 'live'}) — scanned ${
             lastScanSummary?.summary?.scanned ?? 0
-          }, matched ${lastScanSummary?.summary?.matched ?? 0}, deleted ${lastScanSummary?.summary?.deleted ?? 0}`
+          }, matched ${lastScanSummary?.summary?.matched ?? 0}, deleted ${
+            lastScanSummary?.summary?.deleted ?? 0
+          }, kept-attach ${lastScanSummary?.summary?.skippedProtected ?? 0}`
         : 'Last scan: _none yet_';
       await message.reply({
         content:
@@ -286,7 +289,8 @@ client.on(Events.MessageCreate, async (message) => {
         .map((r) => {
           const tInfo = r.threads != null ? `, ${r.threads} threads` : '';
           if (!r.ok) return `• <#${r.channelId}> error: ${r.error}`;
-          return `• <#${r.channelId}> scanned ${r.scanned}${tInfo}, would delete **${r.matched}** (retain \`${r.retain}\`)`;
+          const kept = r.skippedProtected ? `, kept-attach ${r.skippedProtected}` : '';
+          return `• <#${r.channelId}> scanned ${r.scanned}${tInfo}, would delete **${r.matched}**${kept} (retain \`${r.retain}\`)`;
         })
         .join('\n');
       await message.reply({
@@ -322,7 +326,8 @@ client.on(Events.MessageCreate, async (message) => {
         .map((r) => {
           const tInfo = r.threads != null ? `, ${r.threads} threads` : '';
           if (!r.ok) return `• <#${r.channelId}> error: ${r.error}`;
-          return `• <#${r.channelId}> scanned ${r.scanned}${tInfo}, matched ${r.matched}, deleted **${r.deleted}**`;
+          const kept = r.skippedProtected ? `, kept-attach ${r.skippedProtected}` : '';
+          return `• <#${r.channelId}> scanned ${r.scanned}${tInfo}, matched ${r.matched}, deleted **${r.deleted}**${kept}`;
         })
         .join('\n');
       await message.reply({
