@@ -7,7 +7,9 @@ import {
   upsertPolicy,
 } from './config.js';
 import {canManageRetention} from './permissions.js';
+import {buildRetainPolicyPatch} from './policy-patch.js';
 import {purgeAll, summarizeResults} from './purge.js';
+import {resolveEffectiveDryRun} from './scan-options.js';
 import {formatDuration, formatWhen, parseDuration} from './time.js';
 
 const PREFIX = process.env.BOT_PREFIX || '!';
@@ -39,10 +41,11 @@ Deletes messages older than a per-channel retention window (supports text, annou
 **Run**
 \`${PREFIX}${CMD} dry [#channel]\` — count what would be deleted (no deletes)
 \`${PREFIX}${CMD} run [#channel]\` — delete now (managers only; respects \`DRY_RUN\` env)
+\`${PREFIX}${CMD} run [#channel] --live\` — delete even when global \`DRY_RUN\` is on
 \`${PREFIX}${CMD} list\` / \`${PREFIX}${CMD} status\`
 
 **Durations:** \`90m\`, \`12h\`, \`7d\`, \`2w\` (minimum practical value depends on scan interval).
-Pinned messages are kept by default. Pinned forum/media posts are never purged (so they are not closed by retention). Messages with document/spreadsheet/presentation/archive attachments are kept whole.
+Pinned messages are kept by default. Pinned forum/media posts are never purged (so they are not closed by retention). Forum/media thread starters are never deleted (that would close the post). Messages with document/spreadsheet/presentation/archive attachments are kept whole.
 Manager roles: \`MANAGER_ROLE_NAMES\`.
 Global dry-run mode: **${GLOBAL_DRY_RUN ? 'ON' : 'OFF'}** (\`DRY_RUN\` env).`;
 
@@ -108,10 +111,14 @@ function formatPolicyLine(p) {
   }, ${state}`;
 }
 
-async function runScan({dryRun, onlyChannelId = null, reason = 'scheduled'} = {}) {
+async function runScan({dryRun = false, forceLive = false, onlyChannelId = null, reason = 'scheduled'} = {}) {
   if (scanning) return {busy: true};
   scanning = true;
-  const effectiveDry = GLOBAL_DRY_RUN || dryRun;
+  const effectiveDry = resolveEffectiveDryRun({
+    globalDryRun: GLOBAL_DRY_RUN,
+    dryRun,
+    forceLive,
+  });
   try {
     console.log('scan start', reason, effectiveDry ? 'dry' : 'live', onlyChannelId || 'all');
     const results = await purgeAll(client, {dryRun: effectiveDry, onlyChannelId});
@@ -196,17 +203,22 @@ client.on(Events.MessageCreate, async (message) => {
         await message.reply('That does not look like a text, thread, or forum channel I can purge.');
         return;
       }
-      const policy = upsertPolicy(channelId, {
-        retain: String(retain).toLowerCase(),
-        enabled: true,
-        skipPinned: true,
-        label: ch.name || null,
-        updatedAt: Date.now(),
-        updatedBy: message.author.id,
-      });
+      const existing = getPolicy(channelId);
+      const policy = upsertPolicy(
+        channelId,
+        buildRetainPolicyPatch({
+          existing,
+          retain: String(retain).toLowerCase(),
+          label: ch.name || null,
+          updatedAt: Date.now(),
+          updatedBy: message.author.id,
+        }),
+      );
       await message.reply({
-        content: `Retention for <#${policy.channelId}> set to \`${policy.retain}\` (pinned kept). ${
-          GLOBAL_DRY_RUN ? 'Global DRY_RUN is still ON — deletes are simulated until you set `DRY_RUN=false`.' : ''
+        content: `Retention for <#${policy.channelId}> set to \`${policy.retain}\` (pinned ${
+          policy.skipPinned ? 'kept' : 'deleted'
+        }). ${
+          GLOBAL_DRY_RUN ? 'Global DRY_RUN is still ON — deletes are simulated until you set `DRY_RUN=false` or pass `--live`.' : ''
         }`,
         allowedMentions: NO_PING,
       });
@@ -308,16 +320,25 @@ client.on(Events.MessageCreate, async (message) => {
       }
       const channelId = extractChannelId(rest);
       const forceLive = rest.some((a) => String(a).toLowerCase() === '--live');
-      const dryRun = GLOBAL_DRY_RUN && !forceLive ? true : false;
       if (GLOBAL_DRY_RUN && !forceLive) {
         await message.reply(
           'Global `DRY_RUN=true` — this will only simulate. Pass `--live` to delete anyway, or set `DRY_RUN=false` in `.env` and restart.',
         );
       }
+      const willDry = resolveEffectiveDryRun({
+        globalDryRun: GLOBAL_DRY_RUN,
+        dryRun: false,
+        forceLive,
+      });
       await message.reply(
-        `${dryRun ? 'Dry-run' : 'Live purge'} ${channelId ? `on <#${channelId}>` : 'on all configured channels'}…`,
+        `${willDry ? 'Dry-run' : 'Live purge'} ${channelId ? `on <#${channelId}>` : 'on all configured channels'}…`,
       );
-      const out = await runScan({dryRun, onlyChannelId: channelId, reason: 'manual-run'});
+      const out = await runScan({
+        dryRun: false,
+        forceLive,
+        onlyChannelId: channelId,
+        reason: 'manual-run',
+      });
       if (out.busy) {
         await message.reply('Busy.');
         return;

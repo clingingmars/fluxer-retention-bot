@@ -34,6 +34,16 @@ export function isPinnedForumThread(thread) {
   return Number.isFinite(flags) && (flags & CHANNEL_FLAG_PINNED) !== 0;
 }
 
+/**
+ * Forum/media (and message-started) threads use the starter message id as the
+ * channel id. Deleting that message closes/deletes the whole post — including
+ * newer replies still inside the retention window.
+ */
+export function isThreadStarterMessage(channel, msg) {
+  if (!channel?.id || !msg?.id) return false;
+  return String(msg.id) === String(channel.id);
+}
+
 function messageCreatedMs(msg) {
   const d = msg.createdAt;
   if (d instanceof Date) return d.getTime();
@@ -124,12 +134,14 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
   let matched = 0;
   let deleted = 0;
   let skippedProtected = 0;
+  let skippedStarters = 0;
   let pages = 0;
   let hitLiveWindow = false;
   const sampleIds = [];
   const deleteErrors = [];
 
-  while (pages < maxPages && deleted < maxDelete) {
+  // Cap both dry-run matches and live deletes with the same budget.
+  while (pages < maxPages && matched < maxDelete) {
     pages += 1;
     const opts = {limit: PAGE_SIZE};
     if (before) opts.before = before;
@@ -146,6 +158,7 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
         matched,
         deleted,
         skippedProtected,
+        skippedStarters,
         dryRun,
       };
     }
@@ -162,6 +175,10 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
       scanned += 1;
       const created = messageCreatedMs(msg);
       if (!created || created >= cutoff) {
+        continue;
+      }
+      if (isThreadStarterMessage(channel, msg)) {
+        skippedStarters += 1;
         continue;
       }
       if (policy.skipPinned && msg.pinned) continue;
@@ -181,13 +198,15 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
       }
     }
 
-    matched += expired.length;
-    for (const msg of expired.slice(0, 5)) {
+    const remaining = Math.max(0, maxDelete - matched);
+    const batchExpired = expired.slice(0, remaining);
+    matched += batchExpired.length;
+    for (const msg of batchExpired.slice(0, 5)) {
       if (sampleIds.length < 5) sampleIds.push(msg.id);
     }
 
-    if (!dryRun && expired.length) {
-      const ids = expired.map((m) => String(m.id));
+    if (!dryRun && batchExpired.length) {
+      const ids = batchExpired.map((m) => String(m.id));
       for (let i = 0; i < ids.length && deleted < maxDelete; i += BULK_SIZE) {
         const chunk = ids.slice(i, Math.min(i + BULK_SIZE, ids.length, maxDelete - deleted + i));
         if (!chunk.length) break;
@@ -201,7 +220,7 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
     }
 
     if (msgs.length < PAGE_SIZE) break;
-    if (deleted >= maxDelete) break;
+    if (matched >= maxDelete) break;
     await sleep(200);
   }
 
@@ -215,6 +234,7 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
     deleted: dryRun ? 0 : deleted,
     wouldDelete: dryRun ? matched : undefined,
     skippedProtected,
+    skippedStarters,
     dryRun,
     pages,
     retain: policy.retain,
@@ -222,7 +242,7 @@ async function purgeMessageChannel(channel, policy, {dryRun, maxDelete, maxPages
     cutoff,
     hitLiveWindow,
     sampleIds,
-    capped: deleted >= maxDelete || pages >= maxPages,
+    capped: matched >= maxDelete || pages >= maxPages,
   };
 }
 
@@ -254,6 +274,7 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
     let matched = 0;
     let deleted = 0;
     let skippedProtected = 0;
+    let skippedStarters = 0;
     let skippedPinnedThreads = 0;
     let pages = 0;
     const errors = [];
@@ -265,17 +286,19 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
         skippedPinnedThreads += 1;
         continue;
       }
-      const remaining = Math.max(0, maxDelete - deleted);
-      if (!dryRun && remaining === 0) break;
+      const used = dryRun ? matched : deleted;
+      const remaining = Math.max(0, maxDelete - used);
+      if (remaining === 0) break;
       const res = await purgeMessageChannel(thread, policy, {
         dryRun,
-        maxDelete: dryRun ? maxDelete : remaining,
+        maxDelete: remaining,
         maxPages,
       });
       scanned += res.scanned;
       matched += res.matched;
       deleted += res.deleted;
       skippedProtected += res.skippedProtected || 0;
+      skippedStarters += res.skippedStarters || 0;
       pages += res.pages || 0;
       if (res.sampleIds) {
         for (const id of res.sampleIds) {
@@ -296,6 +319,7 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
       deleted: dryRun ? 0 : deleted,
       wouldDelete: dryRun ? matched : undefined,
       skippedProtected,
+      skippedStarters,
       skippedPinnedThreads,
       dryRun,
       pages,
@@ -304,7 +328,7 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
       retainLabel: formatDuration(policy.retainMs),
       cutoff: Date.now() - policy.retainMs,
       sampleIds,
-      capped: deleted >= maxDelete,
+      capped: (dryRun ? matched : deleted) >= maxDelete,
     };
   }
 
