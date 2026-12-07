@@ -12,7 +12,8 @@
     "start": "node src/index.js",
     "test:time": "node test-time.mjs",
     "test:attachments": "node test-attachments.mjs",
-    "test": "node test-time.mjs && node test-attachments.mjs"
+    "test:forum-pins": "node test-forum-pins.mjs",
+    "test": "node test-time.mjs && node test-attachments.mjs && node test-forum-pins.mjs"
   },
   "dependencies": {
     "@fluxerjs/core": "^3.4.0"

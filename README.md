@@ -8,6 +8,7 @@ Fluxer has no built-in channel TTL. This bot fills that gap for channels you exp
 
 - Per-channel retention (`7d`, `30d`, `12h`, …) for text, announcement, thread, forum, and media channels
 - Skips pinned messages by default (configurable per channel with `!retain pins`)
+- Never purges pinned forum/media posts (so retention cannot close threads moderators pinned)
 - Keeps whole messages that have document / spreadsheet / presentation / archive attachments (pdf, doc/docx, odt, rtf, txt, xls/xlsx, csv, ods, ppt/pptx, odp, zip, 7z, rar, tar, gz)
 - Automatic single-message delete fallback if bulk-delete fails (e.g. older messages)
 - Scheduled scans + manual `dry` / `run`
