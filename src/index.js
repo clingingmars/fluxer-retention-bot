@@ -42,7 +42,7 @@ Deletes messages older than a per-channel retention window (supports text, annou
 \`${PREFIX}${CMD} list\` / \`${PREFIX}${CMD} status\`
 
 **Durations:** \`90m\`, \`12h\`, \`7d\`, \`2w\` (minimum practical value depends on scan interval).
-Pinned messages are kept by default. Messages with document/spreadsheet/presentation/archive attachments are kept whole.
+Pinned messages are kept by default. Pinned forum/media posts are never purged (so they are not closed by retention). Messages with document/spreadsheet/presentation/archive attachments are kept whole.
 Manager roles: \`MANAGER_ROLE_NAMES\`.
 Global dry-run mode: **${GLOBAL_DRY_RUN ? 'ON' : 'OFF'}** (\`DRY_RUN\` env).`;
 

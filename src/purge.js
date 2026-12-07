@@ -5,6 +5,8 @@ import {formatDuration} from './time.js';
 const PAGE_SIZE = 100;
 const BULK_SIZE = 100;
 const MAX_ARCHIVED_THREAD_PAGES = 20;
+/** Discord/Fluxer channel flag: forum/media post is pinned to the parent. */
+const CHANNEL_FLAG_PINNED = 1 << 1;
 
 function envInt(name, fallback) {
   const n = Number(process.env[name]);
@@ -18,6 +20,18 @@ function sleep(ms) {
 function isForumOrMedia(channel) {
   const t = Number(channel?.type);
   return t === 15 || t === 16 || (Boolean(channel?.threads) && !channel?.messages?.fetch);
+}
+
+/**
+ * Forum/media posts can be pinned on the parent channel via channel flags.
+ * Retention must not touch those threads — deleting their starter (or emptying
+ * them) would close/archive a post that moderators intentionally pinned.
+ */
+export function isPinnedForumThread(thread) {
+  if (!thread) return false;
+  if (thread.pinned === true) return true;
+  const flags = Number(thread.flags ?? 0);
+  return Number.isFinite(flags) && (flags & CHANNEL_FLAG_PINNED) !== 0;
 }
 
 function messageCreatedMs(msg) {
@@ -240,12 +254,17 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
     let matched = 0;
     let deleted = 0;
     let skippedProtected = 0;
+    let skippedPinnedThreads = 0;
     let pages = 0;
     const errors = [];
     const sampleIds = [];
 
     for (const thread of threads) {
       if (!thread?.messages?.fetch || !thread?.bulkDelete) continue;
+      if (isPinnedForumThread(thread)) {
+        skippedPinnedThreads += 1;
+        continue;
+      }
       const remaining = Math.max(0, maxDelete - deleted);
       if (!dryRun && remaining === 0) break;
       const res = await purgeMessageChannel(thread, policy, {
@@ -277,6 +296,7 @@ export async function purgeChannel(client, policy, {dryRun = false} = {}) {
       deleted: dryRun ? 0 : deleted,
       wouldDelete: dryRun ? matched : undefined,
       skippedProtected,
+      skippedPinnedThreads,
       dryRun,
       pages,
       threads: threads.length,
