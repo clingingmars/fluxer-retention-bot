@@ -9,6 +9,7 @@ Fluxer has no built-in channel TTL. This bot fills that gap for channels you exp
 - Per-channel retention (`7d`, `30d`, `12h`, …) for text, announcement, thread, forum, and media channels
 - Skips pinned messages by default (configurable per channel with `!retain pins`)
 - Never purges pinned forum/media posts (so retention cannot close threads moderators pinned)
+- Never deletes a forum/media thread’s starter message (that would close the whole post)
 - Keeps whole messages that have document / spreadsheet / presentation / archive attachments (pdf, doc/docx, odt, rtf, txt, xls/xlsx, csv, ods, ppt/pptx, odp, zip, 7z, rar, tar, gz)
 - Automatic single-message delete fallback if bulk-delete fails (e.g. older messages)
 - Scheduled scans + manual `dry` / `run`
@@ -59,7 +60,8 @@ When dry-run counts look right, set `DRY_RUN=false` in `.env` and restart **this
 | `!retain enable` / `disable` | Pause one channel |
 | `!retain list` / `status` | Policies + last scan |
 | `!retain dry [#ch]` | Count only |
-| `!retain run [#ch]` | Purge (`--live` overrides env dry-run) |
+| `!retain run [#ch]` | Purge (respects `DRY_RUN`) |
+| `!retain run [#ch] --live` | Purge for real even when `DRY_RUN=true` |
 
 Alias command names: `retention`, `janitor` (same prefix).
 

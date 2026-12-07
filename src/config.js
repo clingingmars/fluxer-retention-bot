@@ -32,15 +32,32 @@ export function loadConfig() {
       channels: raw.channels && typeof raw.channels === 'object' ? raw.channels : {},
     };
   } catch (err) {
-    console.error('channels.json parse failed; using empty config', err);
-    return emptyDoc();
+    console.error('channels.json parse failed; using empty config (writes refused)', err);
+    const doc = emptyDoc();
+    // Marker so saveConfig will not overwrite the corrupt file with an empty doc.
+    Object.defineProperty(doc, '__corruptLoad', {
+      value: true,
+      enumerable: false,
+      writable: false,
+      configurable: true,
+    });
+    return doc;
   }
 }
 
 export function saveConfig(doc) {
+  if (doc?.__corruptLoad) {
+    throw new Error(
+      'Refusing to overwrite channels.json: file could not be parsed. Fix or restore it before changing policies.',
+    );
+  }
   fs.mkdirSync(dataDir, {recursive: true});
   const tmp = `${filePath()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + '\n');
+  const toWrite = {
+    defaults: doc.defaults,
+    channels: doc.channels,
+  };
+  fs.writeFileSync(tmp, JSON.stringify(toWrite, null, 2) + '\n');
   fs.renameSync(tmp, filePath());
 }
 

@@ -13,7 +13,10 @@
     "test:time": "node test-time.mjs",
     "test:attachments": "node test-attachments.mjs",
     "test:forum-pins": "node test-forum-pins.mjs",
-    "test": "node test-time.mjs && node test-attachments.mjs && node test-forum-pins.mjs"
+    "test:scan-options": "node test-scan-options.mjs",
+    "test:policy-patch": "node test-policy-patch.mjs",
+    "test:config": "node test-config.mjs",
+    "test": "node test-time.mjs && node test-attachments.mjs && node test-forum-pins.mjs && node test-scan-options.mjs && node test-policy-patch.mjs && node test-config.mjs"
   },
   "dependencies": {
     "@fluxerjs/core": "^3.4.0"
