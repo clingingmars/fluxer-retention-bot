@@ -30,7 +30,7 @@ if (!TOKEN) {
 }
 
 const HELP = `**Fluxer Retention Bot**
-Deletes messages older than a per-channel retention window (supports text, voice, announcement, thread, forum, and media channels).
+Deletes messages older than a per-channel retention window (supports text, voice, stage, announcement, thread, forum, and media channels).
 
 **Setup a channel**
 \`${PREFIX}${CMD} add #channel 30d\`
@@ -181,7 +181,7 @@ client.on(Events.MessageCreate, async (message) => {
       }
       const ch = await client.channels.fetch(channelId).catch(() => null);
       if (!ch || !isPurgeableChannel(ch)) {
-        await message.reply('That does not look like a text, voice, thread, or forum channel I can purge.');
+        await message.reply('That does not look like a text, voice, stage, thread, or forum channel I can purge.');
         return;
       }
       const existing = getPolicy(channelId);
