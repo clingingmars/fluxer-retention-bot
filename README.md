@@ -6,7 +6,7 @@ Fluxer has no built-in channel TTL. This bot fills that gap for channels you exp
 
 ## Features
 
-- Per-channel retention (`7d`, `30d`, `12h`, …) for text, voice (Fluxer in-channel chat), announcement, thread, forum, and media channels
+- Per-channel retention (`7d`, `30d`, `12h`, …) for text, voice, and stage (Fluxer in-channel chat), announcement, thread, forum, and media channels
 - Skips pinned messages by default (configurable per channel with `!retain pins`)
 - Never purges pinned forum/media posts (so retention cannot close threads moderators pinned)
 - Never deletes a forum/media thread’s starter message (that would close the whole post)
@@ -53,7 +53,7 @@ When dry-run counts look right, set `DRY_RUN=false` in `.env` and restart **this
 | Command | Description |
 |---|---|
 | `!retain help` | Help |
-| `!retain add #ch 30d` | Enroll channel (text, voice, announcement, thread, forum, or media) |
+| `!retain add #ch 30d` | Enroll channel (text, voice, stage, announcement, thread, forum, or media) |
 | `!retain set #ch 7d` | Change window |
 | `!retain pins #ch keep\|delete` | Keep or delete pinned messages in a channel |
 | `!retain remove #ch` | Unenroll |

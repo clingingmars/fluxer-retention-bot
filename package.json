@@ -20,6 +20,6 @@
     "test": "node test-time.mjs && node test-attachments.mjs && node test-forum-pins.mjs && node test-scan-options.mjs && node test-policy-patch.mjs && node test-config.mjs && node test-channels.mjs"
   },
   "dependencies": {
-    "@fluxerjs/core": "^3.4.0"
+    "@fluxerjs/core": "^3.5.0"
   }
 }

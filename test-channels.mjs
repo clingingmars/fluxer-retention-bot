@@ -15,6 +15,7 @@ function check(label, got, expected) {
 const allowed = [
   ['GuildText', ChannelType.GuildText],
   ['GuildVoice', ChannelType.GuildVoice],
+  ['GuildStageVoice', ChannelType.GuildStageVoice],
   ['GuildAnnouncement', ChannelType.GuildAnnouncement],
   ['PublicThread', ChannelType.PublicThread],
   ['PrivateThread', ChannelType.PrivateThread],
@@ -22,6 +23,7 @@ const allowed = [
   ['GuildForum', ChannelType.GuildForum],
   ['GuildMedia', ChannelType.GuildMedia],
   ['numeric voice 2', 2],
+  ['numeric stage 13', 13],
 ];
 
 for (const [label, type] of allowed) {
