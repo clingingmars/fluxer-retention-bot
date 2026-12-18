@@ -29,10 +29,10 @@ for (const [label, type] of allowed) {
 }
 
 const rejected = [
-  ['DM', ChannelType.DM],
-  ['GroupDM', ChannelType.GroupDM],
-  ['GuildCategory', ChannelType.GuildCategory],
-  ['GuildLink', ChannelType.GuildLink],
+  ['DM', {type: ChannelType.DM}],
+  ['GroupDM', {type: ChannelType.GroupDM}],
+  ['GuildCategory', {type: ChannelType.GuildCategory}],
+  ['GuildLink', {type: ChannelType.GuildLink}],
   ['null channel', null],
   ['missing type', {}],
 ];
