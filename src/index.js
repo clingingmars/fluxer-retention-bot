@@ -1,4 +1,5 @@
-import {Client, Events, parsePrefixCommand, ChannelType} from '@fluxerjs/core';
+import {Client, Events, parsePrefixCommand} from '@fluxerjs/core';
+import {isPurgeableChannel} from './channels.js';
 import {
   getPolicy,
   listPolicies,
@@ -29,7 +30,7 @@ if (!TOKEN) {
 }
 
 const HELP = `**Fluxer Retention Bot**
-Deletes messages older than a per-channel retention window (supports text, announcement, thread, forum, and media channels).
+Deletes messages older than a per-channel retention window (supports text, voice, announcement, thread, forum, and media channels).
 
 **Setup a channel**
 \`${PREFIX}${CMD} add #channel 30d\`
@@ -68,26 +69,6 @@ function extractChannelId(args) {
     if (mention) return mention[1];
   }
   return null;
-}
-
-function isPurgeableChannel(ch) {
-  const t = Number(ch?.type);
-  return (
-    t === ChannelType.GuildText ||
-    t === ChannelType.GuildAnnouncement ||
-    t === ChannelType.PublicThread ||
-    t === ChannelType.PrivateThread ||
-    t === ChannelType.AnnouncementThread ||
-    t === ChannelType.GuildForum ||
-    t === ChannelType.GuildMedia ||
-    t === 0 ||
-    t === 5 ||
-    t === 10 ||
-    t === 11 ||
-    t === 12 ||
-    t === 15 ||
-    t === 16
-  );
 }
 
 async function requireManager(message) {
@@ -200,7 +181,7 @@ client.on(Events.MessageCreate, async (message) => {
       }
       const ch = await client.channels.fetch(channelId).catch(() => null);
       if (!ch || !isPurgeableChannel(ch)) {
-        await message.reply('That does not look like a text, thread, or forum channel I can purge.');
+        await message.reply('That does not look like a text, voice, thread, or forum channel I can purge.');
         return;
       }
       const existing = getPolicy(channelId);

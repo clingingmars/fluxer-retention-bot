@@ -1,0 +1,48 @@
+import {ChannelType} from '@fluxerjs/core';
+import {isPurgeableChannel} from './src/channels.js';
+
+let failed = 0;
+
+function check(label, got, expected) {
+  if (got !== expected) {
+    console.error(`fail ${label}\n  got ${got}\n  expected ${expected}`);
+    failed += 1;
+  } else {
+    console.log(`ok ${label}`);
+  }
+}
+
+const allowed = [
+  ['GuildText', ChannelType.GuildText],
+  ['GuildVoice', ChannelType.GuildVoice],
+  ['GuildAnnouncement', ChannelType.GuildAnnouncement],
+  ['PublicThread', ChannelType.PublicThread],
+  ['PrivateThread', ChannelType.PrivateThread],
+  ['AnnouncementThread', ChannelType.AnnouncementThread],
+  ['GuildForum', ChannelType.GuildForum],
+  ['GuildMedia', ChannelType.GuildMedia],
+  ['numeric voice 2', 2],
+];
+
+for (const [label, type] of allowed) {
+  check(`allows ${label}`, isPurgeableChannel({type}), true);
+}
+
+const rejected = [
+  ['DM', ChannelType.DM],
+  ['GroupDM', ChannelType.GroupDM],
+  ['GuildCategory', ChannelType.GuildCategory],
+  ['GuildLink', ChannelType.GuildLink],
+  ['null channel', null],
+  ['missing type', {}],
+];
+
+for (const [label, ch] of rejected) {
+  check(`rejects ${label}`, isPurgeableChannel(ch), false);
+}
+
+if (failed) {
+  console.error(`${failed} failure(s)`);
+  process.exit(1);
+}
+console.log('all ok');
